@@ -68,7 +68,7 @@ def train_one_epoch(
         if torch.rand(1) < args.class_drop_prob:
             conditioning = {}
         else:
-            conditioning = {"label": labels}
+            conditioning = {"label": labels, "original_image": samples}
 
         if args.discrete_flow_matching:
             samples = (samples * 255.0).to(torch.long)
@@ -87,13 +87,15 @@ def train_one_epoch(
             ).mean()
         else:
             # Scaling to [-1, 1] from [0, 1]
+            # 这里修改成为图像重建：x_0=带噪图，x_1=干净图
             samples = samples * 2.0 - 1.0
             noise = torch.randn_like(samples).to(device)
+            noisy_samples = samples + args.noise_level * noise  # 带噪图作为起点
             if args.skewed_timesteps:
                 t = skewed_timestep_sample(samples.shape[0], device=device)
             else:
                 t = torch.torch.rand(samples.shape[0]).to(device)
-            path_sample = path.sample(t=t, x_0=noise, x_1=samples)
+            path_sample = path.sample(t=t, x_0=noisy_samples, x_1=samples)
             x_t = path_sample.x_t
             u_t = path_sample.dx_t
 

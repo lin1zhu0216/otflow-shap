@@ -165,6 +165,12 @@ def get_args_parser():
         help="Whether to compute FID in the evaluation loop. When disabled, the evaluation loop still runs and saves snapshots, but skips the FID computation.",
     )
     parser.add_argument(
+        "--num_trajectory_samples",
+        default=0,
+        type=int,
+        help="Number of samples to save complete denoising trajectories. Set to 0 to disable trajectory saving and only save comparison images.",
+    )
+    parser.add_argument(
         "--save_fid_samples",
         action="store_true",
         help="Save all samples generated for FID computation.",
@@ -201,6 +207,12 @@ def get_args_parser():
         default=1024,
         type=int,
         help="Number of sampling steps for discrete FM.",
+    )
+    parser.add_argument(
+    "--noise_level",
+    default=0.5,
+    type=float,
+    help="Noise level for image reconstruction task.",
     )
 
     return parser

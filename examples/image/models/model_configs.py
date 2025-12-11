@@ -26,6 +26,7 @@ MODEL_CONFIGS = {
         "resblock_updown": True,
         "use_new_attention_order": True,
         "with_fourier_features": False,
+        "use_conditioning": True,
     },
     "imagenet_discrete": {
         "in_channels": 3,
@@ -43,6 +44,7 @@ MODEL_CONFIGS = {
         "resblock_updown": True,
         "use_new_attention_order": True,
         "with_fourier_features": False,
+        "use_conditioning": True,
     },
     "cifar10": {
         "in_channels": 3,
@@ -63,6 +65,7 @@ MODEL_CONFIGS = {
         "resblock_updown": False,
         "use_new_attention_order": True,
         "with_fourier_features": False,
+        "use_conditioning": True,
     },
     "cifar10_discrete": {
         "in_channels": 3,
@@ -83,6 +86,7 @@ MODEL_CONFIGS = {
         "resblock_updown": False,
         "use_new_attention_order": True,
         "with_fourier_features": False,
+        "use_conditioning": True,
     },
 }
 

@@ -12,6 +12,8 @@ from abc import abstractmethod
 from dataclasses import dataclass
 from typing import Optional, Tuple
 
+from models.simple_conditioning import ConditioningNet
+
 import numpy as np
 import torch
 import torch.nn as nn
@@ -477,6 +479,7 @@ class UNetModel(nn.Module):
     with_fourier_features: bool = False
     ignore_time: bool = False
     input_projection: bool = True
+    use_conditioning: bool = False
 
     image_size: int = -1  # not used...
     _target_: str = "lib.models.gd_unet.UNetModel"
@@ -662,6 +665,53 @@ class UNetModel(nn.Module):
             zero_module(conv_nd(self.dims, input_ch, self.out_channels, 3, padding=1)),
         )
 
+        if self.use_conditioning:
+            # Micro-Encoder with simple architecture
+            self.conditioning_net = ConditioningNet(
+                in_channels=self.in_channels,
+                base_channels=32,
+                num_levels=len(self.channel_mult) + 1  # +1 for the input level 
+            )
+            
+            # Gating MLP: time_emb -> num_levels gates
+            self.gate_mlp = nn.Sequential(
+                nn.Linear(self.time_embed_dim, 64),
+                nn.SiLU(),
+                nn.Linear(64, len(self.channel_mult) + 1), # One gate per level
+                nn.Sigmoid()
+            )
+            
+            # Zero-initialized 1x1 convs to adapt channels
+            self.zero_convs = nn.ModuleList()
+            
+            # We need to match the channels at each injection point in the decoder.
+            # The injection happens at the SKIP connection.
+            # We need to pre-calculate the channel sizes for each level.
+            # Level 0 corresponds to channel_mult[0] * model_channels
+            
+            # Let's verify the levels in output_blocks loop.
+            # The loop is: for level, mult in list(enumerate(self.channel_mult))[::-1]:
+            # It goes from deepest to shallowest.
+            # But the skip connections correspond to the encoder levels.
+            # We will store one adapter per level.
+            
+            for level in range(len(self.channel_mult)):
+                 # Encoder ch at this level
+                 enc_ch = int(self.channel_mult[level] * self.model_channels)
+                 # ConditioningNet output ch at this level.
+                 # CondNet: Level 0 -> 32, Level 1 -> 64, etc.
+                 cond_ch = 32 * (2 ** level)
+                 
+                 self.zero_convs.append(
+                     zero_module(conv_nd(self.dims, cond_ch, enc_ch, 1))
+                 )
+            # Also need one for the final input block level if needed? 
+            # Actually the loop covers levels 0 to N-1.
+            # The ConditioningNet has num_levels = len(channel_mult) + 1. 
+            # We might only need injection at the levels corresponding to channel_mult.
+            # Let's stick to len(channel_mult) injection points for now to match the encoder blocks.
+
+
     def forward(self, x, timesteps, extra):
         """
         Apply the model to an input batch.
@@ -702,8 +752,56 @@ class UNetModel(nn.Module):
             h = module(h, emb)
             hs.append(h)
         h = self.middle_block(h, emb)
-        for module in self.output_blocks:
-            h = torch.cat([h, hs.pop()], dim=1)
+        
+        if self.use_conditioning and "original_image" in extra:
+             cond_feats = self.conditioning_net(extra["original_image"])
+             gates = self.gate_mlp(emb) # [B, num_levels]
+        
+        # Track which level we are at in the decoder
+        # output_blocks is a flat list, we need to know when the level changes?
+        # Actually, let's inject based on the resolution or just simply match the skip connection shape?
+        # Matching skip connection shape is safer but we need the correct gate index.
+        # The decoder iterates levels in reverse: N-1, N-2, ... 0.
+        
+        output_block_counter = 0
+        total_output_blocks = len(self.output_blocks)
+        
+        # We need a map from output_block_index to level index to select the right gate/feature
+        # The loop in __init__ was: 
+        # for level, mult in list(enumerate(self.channel_mult))[::-1]:
+        #    for i in range(self.num_res_blocks + 1):
+        #So we have (num_res_blocks + 1) blocks per level.
+        
+        blocks_per_level = self.num_res_blocks + 1
+        
+        for i, module in enumerate(self.output_blocks):
+            # Calculate current level index (reverse of init loop)
+            # There are len(self.channel_mult) levels.
+            # First blocks belong to level = len(self.channel_mult) - 1
+            
+            level_idx = len(self.channel_mult) - 1 - (i // blocks_per_level)
+            
+            skip = hs.pop()
+            
+            if self.use_conditioning and "original_image" in extra:
+                 # Only inject if we have a corresponding feature and the shapes match spatially
+                 # And only inject if we are within range
+                 if 0 <= level_idx < len(self.zero_convs):
+                     cond_feat = cond_feats[level_idx]
+                     gate = gates[:, level_idx].view(-1, 1, 1, 1)
+                     
+                     # Check if we need to resize cond_feat to match skip spatial dim
+                     if cond_feat.shape[-2:] != skip.shape[-2:]:
+                         cond_feat = F.interpolate(cond_feat, size=skip.shape[-2:], mode='nearest')
+                         
+                     # Adapt channels
+                     adapted_feat = self.zero_convs[level_idx](cond_feat)
+                     
+                     # Injection: Add check for channel alignment
+                     if adapted_feat.shape[1] == skip.shape[1]:
+                         skip = skip + adapted_feat * gate
+
+            h = torch.cat([h, skip], dim=1)
             h = module(h, emb)
         h = h.type(x.dtype)
         result = self.out(h)
