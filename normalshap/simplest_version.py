@@ -121,13 +121,13 @@ batch_size = 50
 n_evals = 5000  # MNIST 比较简单,可以用较少的评估次数
 
 # 选择要解释的图像索引
-img_idx = 1
+img_idx = 2
 
 # 将图像转换为 NHWC 格式用于 SHAP
 X_nhwc = X.permute(0, 2, 3, 1).cpu().numpy()  # (50, 32, 32, 3)
 
 # 定义遮罩器
-# masker_blur = shap.maskers.Image("blur(32,32)", X_nhwc[0].shape)
+# masker_blur = shap.maskers.Image("blur(16,16)", X_nhwc[0].shape)
 masker_inpaint = shap.maskers.Image("inpaint_telea", X_nhwc[0].shape)
 
 # 创建解释器
@@ -167,7 +167,7 @@ save_dir = "./shap_results"
 import os
 os.makedirs(save_dir, exist_ok=True)
 
-save_path = os.path.join(save_dir, f"shap_explanation_img{img_idx}_label{y[img_idx].item()}.png")
+save_path = os.path.join(save_dir, f"shap_explanation(inpaint)_img{img_idx}_label{y[img_idx].item()}.png")
 
 shap.image_plot(
     shap_values=shap_vals,

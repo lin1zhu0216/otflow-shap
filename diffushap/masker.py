@@ -3,25 +3,28 @@ import numpy as np
 from PIL import Image
 import shap
 
-class QwenDiffusionMasker(shap.maskers.Image):
+class DiffusionInpainter(shap.maskers.Image):
     """
-    使用 Stable Diffusion Inpainting 作为 SHAP masker
+    使用 Diffusion Inpainting 模型作为 SHAP masker
+    支持多种 diffusion pipeline (Stable Diffusion, DDPM RePaint 等)
     每次调用都会使用 diffusion 模型填补被遮挡区域
-    
+
     输入/输出都是图像形状 (H, W, C)，与标准 shap.maskers.Image 保持一致
     """
-    
-    def __init__(self, pipe, input_shape, prompt="", negative_prompt="", 
-                 num_inference_steps=20, seed=42, use_cache=False):
+
+    def __init__(self, pipe, input_shape, prompt="", negative_prompt="",
+                 num_inference_steps=20, seed=42, use_cache=False, class_label=0):
         """
         Args:
-            pipe: StableDiffusionInpaintPipeline
-            input_shape: 图像形状，例如 (32, 32, 3)
+            pipe: Diffusion Inpainting Pipeline (支持 Stable Diffusion, DDPM 等)
+            input_shape: 图像形状，例如 (128, 128, 3)
             prompt: 引导词（如 "fill the missing region naturally"）
+                    注意：DDPM 等模型可能不使用文本提示词
             negative_prompt: 负向引导词
             num_inference_steps: 推理步数（越高越慢但质量更好）
             seed: 随机种子
             use_cache: 是否缓存相同 mask 的结果（可提升性能）
+            class_label: 类别标签（用于 class-conditional DDPM）
         """
         self.pipe = pipe
         self.input_shape = input_shape
@@ -32,7 +35,8 @@ class QwenDiffusionMasker(shap.maskers.Image):
         self.call_count = 0
         self.use_cache = use_cache
         self.cache = {} if use_cache else None
-        
+        self.class_label = class_label
+
         # 初始化父类
         super().__init__("inpaint_telea", input_shape)
 
@@ -115,19 +119,31 @@ class QwenDiffusionMasker(shap.maskers.Image):
         
         img = Image.fromarray(img_data).convert("RGB")
         
-        # 步骤 6: 调用 Stable Diffusion Inpainting
+        # 步骤 6: 调用 Diffusion Inpainting Pipeline
+        # 根据不同的 pipeline 类型，调用方式可能略有不同
         with torch.no_grad():  # 节省显存
-            result = self.pipe(
-                prompt=self.prompt if self.prompt else "natural inpainting",
-                negative_prompt=self.negative_prompt,
-                image=img,
-                mask_image=mask_img,
-                height=H,
-                width=W,
-                num_inference_steps=self.steps,
-                guidance_scale=7.5,
-                generator=torch.Generator(device=self.pipe.device).manual_seed(self.seed),
-            ).images[0]
+            # 尝试调用 pipeline (兼容不同类型的 diffusion model)
+            try:
+                # Stable Diffusion Inpainting 格式
+                result = self.pipe(
+                    prompt=self.prompt if self.prompt else "natural inpainting",
+                    negative_prompt=self.negative_prompt,
+                    image=img,
+                    mask_image=mask_img,
+                    height=H,
+                    width=W,
+                    num_inference_steps=self.steps,
+                    guidance_scale=7.5,
+                    generator=torch.Generator(device=self.pipe.device).manual_seed(self.seed),
+                ).images[0]
+            except (TypeError, AttributeError):
+                # DDPM 或其他格式 - 使用 class_label
+                result = self.pipe(
+                    image=img,
+                    mask=mask_img,
+                    class_label=self.class_label,
+                    num_inference_steps=self.steps,
+                )['images'][0]
         
         # 步骤 7: 转回原始归一化范围
         result_np = np.array(result)  # (H, W, 3), uint8 [0, 255]
@@ -169,15 +185,15 @@ class QwenDiffusionMasker(shap.maskers.Image):
 
 if __name__ == "__main__":
     from diffusers import StableDiffusionInpaintPipeline
-    
-    # 1. 加载 Stable Diffusion Inpainting 模型
+
+    # 1. 加载 Diffusion Inpainting 模型 (可以是 Stable Diffusion 或 DDPM)
     pipe = StableDiffusionInpaintPipeline.from_pretrained(
         "runwayml/stable-diffusion-inpainting",
         torch_dtype=torch.float16
     ).to("cuda")
-    
-    # 2. 创建 masker
-    masker = QwenDiffusionMasker(
+
+    # 2. 创建 inpainter
+    masker = DiffusionInpainter(
         pipe=pipe,
         input_shape=(224, 224, 3),  # 图像尺寸
         prompt="high quality, natural inpainting",
