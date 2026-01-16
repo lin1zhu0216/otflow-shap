@@ -69,3 +69,23 @@ class afhq_dataset(Dataset):
         return image
 
 
+
+
+def cifar10_dataset(data_dir, batchsize, train=True, transform=None):
+    import torchvision.datasets as dsets
+    dataset = dsets.CIFAR10(root=data_dir, train=train, download=False, transform=transform)
+    return dataset
+
+def cub200_dataset(data_dir, batchsize, train=True, transform=None):
+    from torchvision.datasets import ImageFolder
+    # data_dir should point to the root of the preprocessed dataset (e.g. assets/CUB200_32)
+    # The structure is data_dir/train and data_dir/test
+    split = 'train' if train else 'test'
+    dataset_path = os.path.join(data_dir, split)
+    
+    if not os.path.exists(dataset_path):
+        raise ValueError(f"CUB200 dataset path not found: {dataset_path}. Please run preprocess_cub200.py first.")
+        
+    dataset = ImageFolder(root=dataset_path, transform=transform)
+    return dataset
+

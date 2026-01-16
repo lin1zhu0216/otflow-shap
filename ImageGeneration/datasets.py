@@ -214,5 +214,33 @@ def get_pytorch_dataset(config):
     elif config.data.dataset == 'AFHQ-CAT-Pytorch': 
         transform = tr.Resize(256)
         return tds.afhq_dataset(config.training.data_dir, config.training.batch_size, 'cat', transform), tds.afhq_dataset(config.training.data_dir, config.training.batch_size, 'cat', transform)
+    elif 'CIFAR10' in config.data.dataset and 'Pytorch' in config.data.dataset:
+        transform = tr.Compose([tr.Resize(config.data.image_size), tr.ToTensor(), tr.Normalize((0.5, 0.5, 0.5), (0.5, 0.5, 0.5))])
+        # We assume the user has placed the data in a specific location or config.data.root_path is set
+        # Since we know the path: /home/zhangcenwei/workspace/RectifiedFlow/assets/cifar10
+        # But 'cifar10_dataset' (which calls dsets.CIFAR10) expects 'root' to contain 'cifar-10-batches-py'
+        # So root should be /home/zhangcenwei/workspace/RectifiedFlow/assets/cifar10
+        data_root = '/home/zhangcenwei/workspace/RectifiedFlow/assets/cifar10'
+        return tds.cifar10_dataset(data_root, config.training.batch_size, train=True, transform=transform), tds.cifar10_dataset(data_root, config.training.batch_size, train=False, transform=transform)
+    elif config.data.dataset == 'CUB200-Pytorch':
+        train_transform = tr.Compose([
+            tr.Resize(config.data.image_size),
+            tr.RandomHorizontalFlip(p=0.5),
+            tr.ToTensor(),
+        ])
+        test_transform = tr.Compose([
+            tr.Resize(config.data.image_size),
+            tr.ToTensor(),
+        ])
+        # Assuming preprocess_cub200.py outputted to assets associated with the image size (32 or 64)
+        if config.data.image_size == 32:
+            data_root = '/home/zhangcenwei/workspace/RectifiedFlow/assets/CUB200_32'
+        elif config.data.image_size == 64:
+            data_root = '/home/zhangcenwei/workspace/RectifiedFlow/assets/CUB200_64'
+        else:
+            raise ValueError(f"No CUB200 dataset prepared for image size: {config.data.image_size}")
+            
+        print(f"Loading CUB200 dataset from: {data_root}")
+        return tds.cub200_dataset(data_root, config.training.batch_size, train=True, transform=train_transform), tds.cub200_dataset(data_root, config.training.batch_size, train=False, transform=test_transform)
     else:
         assert False, 'Not implemented'

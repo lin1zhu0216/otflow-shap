@@ -1,0 +1,9 @@
+
+# 32x32 Fine-tuning Script
+# Usage: bash finetune_cub200_32.sh
+# CUDA_VISIBLE_DEVICES=2,3,4,5,6
+CUDA_VISIBLE_DEVICES=1,2,3 python ./main.py \
+  --config ./configs/rectified_flow/cub200_rf_finetune_32.py \
+  --mode train \
+  --workdir ./logs/cub200_32_finetune \
+  --config.training.resume_ckpt=./logs/cub200_32_finetune/checkpoints/checkpoint_14.pth

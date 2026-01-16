@@ -52,6 +52,15 @@ def train(config, workdir):
     workdir: Working directory for checkpoints and TF summaries. If this
       contains checkpoint training will be resumed from the latest checkpoint.
   """
+  # Set random seed
+  if hasattr(config.training, 'seed'):
+    seed = config.training.seed
+    logging.info(f"Setting Random Seed: {seed}")
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+    np.random.seed(seed)
+    import random
+    random.seed(seed)
 
   # Create directories for experimental logs
   sample_dir = os.path.join(workdir, "samples")
@@ -76,6 +85,14 @@ def train(config, workdir):
   # Resume training when intermediate checkpoints are detected
   state = restore_checkpoint(checkpoint_meta_dir, state, config.device)
   initial_step = int(state['step'])
+
+  # Resume from a specific checkpoint if specified and no prior training state exists
+  if initial_step == 0 and config.training.resume_ckpt:
+    logging.info(f"Resuming from {config.training.resume_ckpt}")
+    state = restore_checkpoint(config.training.resume_ckpt, state, config.device)
+    # Reset step for fine-tuning
+    state['step'] = 0
+    initial_step = 0
 
   # Build data iterators
   train_ds, eval_ds = datasets.get_pytorch_dataset(config)
@@ -121,6 +138,8 @@ def train(config, workdir):
   while step <= (num_train_steps + 1):
     for _, data in enumerate(train_ds_loader):
         step += 1
+        if isinstance(data, (list, tuple)):
+           data = data[0]
         batch = data.to(config.device).float()
         batch = scaler(batch)
     
@@ -138,6 +157,8 @@ def train(config, workdir):
         if step % config.training.eval_freq == 0:
           for _, eval_data in enumerate(eval_ds_loader):  
             break  
+          if isinstance(eval_data, (list, tuple)):
+            eval_data = eval_data[0]
           eval_batch = eval_data.to(config.device).float()
           eval_batch = scaler(eval_batch)
           eval_loss = eval_step_fn(state, eval_batch)
@@ -375,33 +396,36 @@ def evaluate(config,
       all_pools = np.concatenate(all_pools, axis=0)[:config.eval.num_samples]
 
       # Load pre-computed dataset statistics.
-      data_stats = evaluation.load_dataset_stats(config)
-      data_pools = data_stats["pool_3"]
+      try:
+          data_stats = evaluation.load_dataset_stats(config)
+          data_pools = data_stats["pool_3"]
 
-      # Compute FID/KID/IS on all samples together.
-      if not inceptionv3:
-        inception_score = tfgan.eval.classifier_score_from_logits(all_logits)
-      else:
-        inception_score = -1
+          # Compute FID/KID/IS on all samples together.
+          if not inceptionv3:
+            inception_score = tfgan.eval.classifier_score_from_logits(all_logits)
+          else:
+            inception_score = -1
 
-      fid = tfgan.eval.frechet_classifier_distance_from_activations(
-        data_pools, all_pools)
-      # Hack to get tfgan KID work for eager execution.
-      tf_data_pools = tf.convert_to_tensor(data_pools)
-      tf_all_pools = tf.convert_to_tensor(all_pools)
-      kid = tfgan.eval.kernel_classifier_distance_from_activations(
-        tf_data_pools, tf_all_pools).numpy()
-      del tf_data_pools, tf_all_pools
+          fid = tfgan.eval.frechet_classifier_distance_from_activations(
+            data_pools, all_pools)
+          # Hack to get tfgan KID work for eager execution.
+          tf_data_pools = tf.convert_to_tensor(data_pools)
+          tf_all_pools = tf.convert_to_tensor(all_pools)
+          kid = tfgan.eval.kernel_classifier_distance_from_activations(
+            tf_data_pools, tf_all_pools).numpy()
+          del tf_data_pools, tf_all_pools
 
-      logging.info(
-        "ckpt-%d --- inception_score: %.6e, FID: %.6e, KID: %.6e" % (
-          ckpt, inception_score, fid, kid))
+          logging.info(
+            "ckpt-%d --- inception_score: %.6e, FID: %.6e, KID: %.6e" % (
+              ckpt, inception_score, fid, kid))
 
-      with tf.io.gfile.GFile(os.path.join(eval_dir, f"report_{ckpt}.npz"),
-                             "wb") as f:
-        io_buffer = io.BytesIO()
-        np.savez_compressed(io_buffer, IS=inception_score, fid=fid, kid=kid)
-        f.write(io_buffer.getvalue())
+          with tf.io.gfile.GFile(os.path.join(eval_dir, f"report_{ckpt}.npz"),
+                                 "wb") as f:
+            io_buffer = io.BytesIO()
+            np.savez_compressed(io_buffer, IS=inception_score, fid=fid, kid=kid)
+            f.write(io_buffer.getvalue())
+      except Exception as e:
+          logging.warning("Skipping FID calculation: %s" % e)
    
 
     if config.eval.enable_figures_only:

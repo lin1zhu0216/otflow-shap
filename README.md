@@ -194,3 +194,57 @@ If you use the code or our work is related to yours, please cite us:
 
 ## Thanks
 A Large portion of this codebase is built upon [Score SDE](https://github.com/yang-song/score_sde_pytorch).
+
+
+
+# 路径设定
+cd /home/zhangcenwei/workspace/RectifiedFlow/ImageGeneration
+cd /home/zhangcenwei/workspace/RectifiedFlow/ImageGeneration/classifier
+
+CUDA_VISIBLE_DEVICES=2
+
+# 1-RF的eval
+CUDA_VISIBLE_DEVICES=2 python main.py \
+  --config ./configs/rectified_flow/cub200_rf_finetune_32.py \
+  --mode eval \
+  --workdir ./logs/cub200_32_finetune \
+  --config.eval.begin_ckpt 60 \
+  --config.eval.end_ckpt 60 \
+  --config.eval.batch_size 16 \
+  --config.eval.num_samples 100
+
+
+# 基于1-RF生成数据对
+CUDA_VISIBLE_DEVICES=1,2,3,4,5 python ./main.py \
+  --config ./configs/rectified_flow/cub200_rf_finetune_32_gen_data.py \
+  --eval_folder eval\
+  --mode reflow \
+  --workdir ./logs/tmp \
+  --config.reflow.last_flow_ckpt "./logs/cub200_32_finetune_seedC/checkpoints/checkpoint_30.pth" \
+  --config.reflow.data_root "./assets/reflow_data/cub200_32_gen_data_seedC" \
+  --config.reflow.total_number_of_samples 10000 \
+  --config.seed 123456 
+# config.seed 和原来1-RF保持一致 42（A） 2026（B） 123456（C）
+
+# 查看GPU使用情况（隐藏）
+fuser -v /dev/nvidia0
+
+# 测试集批量评估（计算准确率）
+cd /home/zhangcenwei/workspace/RectifiedFlow/ImageGeneration/classifier
+
+CUDA_VISIBLE_DEVICES=1 python test.py \
+  --weights ./classifier/weights/resnet_cub50_stage2.pth \
+  --arch resnet18 \
+  --mode test
+# 单张图片推理
+CUDA_VISIBLE_DEVICES=1 python test.py \
+  --weights ./classifier/weights/resnet_cub50_stage2.pth \
+  --arch resnet18 \
+  --mode single \
+  --image /home/zhangcenwei/workspace/RectifiedFlow/assets/CUB50_32/test/001.Black_footed_Albatross/Black_Footed_Albatross_0003_796136.jpg
+
+# exp3
+CUDA_VISIBLE_DEVICES=1 python experiments/experiment3.py
+
+# exp4
+CUDA_VISIBLE_DEVICES=1 python experiments/experiment4.py

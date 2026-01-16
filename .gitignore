@@ -1,0 +1,40 @@
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.env
+.venv
+*.log
+
+# Project Specific Large Files
+# 1. Logs & Checkpoints
+ImageGeneration/logs/
+*.pth
+*.ckpt
+
+# 2. Data & Assets
+ImageGeneration/assets/
+ImageGeneration/data/
+data/
+assets/
+
+# 3. Weights (Pretrained)
+ImageGeneration/classifier/classifier/weights/
+classifier/weights/
+
+# 4. Results (Optional, maybe user wants to keep CSVs but not images?)
+# Keeping CSVs for now, ignoring heavy PNGs if desired? 
+# User said "code upload", usually implies keeping results local.
+# But let's keep results folder but ignore large images if needed.
+# For now, let's ignore the large result images from Exp 3/4 to be safe?
+# Actually user implies "upload code script", so let's be conservative.
+# We will NOT ignore results folder by default, but maybe specific heavy files.
+# Let's just ignore tmp stuff.
+
+# DiffuSHAP specific
+.DS_Store

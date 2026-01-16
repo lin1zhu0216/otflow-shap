@@ -18,6 +18,8 @@ def get_default_configs():
   training.likelihood_weighting = False
   training.continuous = True
   training.reduce_mean = False
+  training.resume_ckpt = '' # Allow resuming from a specific checkpoint path
+
 
   # sampling
   config.sampling = sampling = ml_collections.ConfigDict()
@@ -42,6 +44,7 @@ def get_default_configs():
   evaluate.enable_loss = False
   evaluate.enable_bpd = False
   evaluate.bpd_dataset = 'test'
+  evaluate.enable_figures_only = True
 
   # data
   config.data = data = ml_collections.ConfigDict()

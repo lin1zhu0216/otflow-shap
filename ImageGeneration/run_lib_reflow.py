@@ -52,6 +52,15 @@ def finetune_reflow(config, workdir):
     workdir: Working directory for checkpoints and TF summaries. If this
       contains checkpoint training will be resumed from the latest checkpoint.
   """
+  # Set random seed
+  if hasattr(config.training, 'seed'):
+    seed = config.training.seed
+    logging.info(f"Setting Random Seed: {seed}")
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+    np.random.seed(seed)
+    import random
+    random.seed(seed)
 
   # Create directories for experimental logs
   sample_dir = os.path.join(workdir, "samples")
@@ -160,7 +169,7 @@ def finetune_reflow(config, workdir):
       print(data_cllt.shape, z0_cllt.shape)
       print(z0_cllt.mean(), z0_cllt.std())
       if not os.path.exists(os.path.join(data_root, str(config.seed))):
-        os.mkdir(os.path.join(data_root, str(config.seed)))
+        tf.io.gfile.makedirs(os.path.join(data_root, str(config.seed)))
       np.save(os.path.join(data_root, str(config.seed), 'z1.npy'), data_cllt.numpy())
       np.save(os.path.join(data_root, str(config.seed), 'z0.npy'), z0_cllt.numpy())
 
