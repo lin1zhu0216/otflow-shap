@@ -1,0 +1,11 @@
+# Python 3.12. Install a matching CUDA build of PyTorch if needed.
+torch==2.10.0
+torchvision==0.25.0
+numpy==2.4.4
+scipy==1.17.1
+matplotlib==3.10.9
+huggingface_hub>=0.26
+Pillow>=10
+scikit-image>=0.23
+PyYAML>=6.0
+ml-collections>=1.0
