@@ -45,7 +45,7 @@ Feature attributions often hide a critical modeling choice: they explain a predi
 \,.
 ```
 
-[Hugging Face checkpoints](https://huggingface.co/Vieeeen/otflow-shap-cifar10-1rf-100k) · [Core algorithm](core/README.md) · [OTFlow-SHAP (IG version)](core/README.md#otflow-shap-ig-version) · [Paper experiments](experiments/README.md#paper-map) · [Training](training/README.md)
+[Datasets](#dataset-downloads) · [Hugging Face checkpoints](https://huggingface.co/Vieeeen/otflow-shap-cifar10-1rf-100k) · [Core algorithm](core/README.md) · [OTFlow-SHAP (IG version)](core/README.md#otflow-shap-ig-version) · [Paper experiments](experiments/README.md#paper-map) · [Training](training/README.md)
 
 ## Quick start on CIFAR-10
 
@@ -61,6 +61,18 @@ The first run downloads CIFAR-10 into `data/cifar10/` and fetches both checkpoin
 Open **`runs/explanation.png`** to see the image, the predicted class, and the attribution map. Red marks positive contributions to the predicted class logit and blue marks negative ones. Use `--index` to choose another test image and `--output` to save a new plot.
 
 If you already have CIFAR-10, replace `--download` with `--data /path/to/cifar10`, where the directory contains `cifar-10-batches-py/`.
+
+## Dataset downloads
+
+The CIFAR-10 quick start downloads everything it needs. For a manual download or a different image study, use the links below. All paths are relative to the repository root.
+
+| Dataset | Download | Expected location after preparation |
+| --- | --- | --- |
+| [CIFAR-10](https://www.cs.toronto.edu/~kriz/cifar.html) | [Python archive](https://cave.cs.toronto.edu/kriz/cifar-10-python.tar.gz) | `data/cifar10/cifar-10-batches-py/` |
+| [CUB-200-2011](https://data.caltech.edu/records/65de6-vp158) | [CUB_200_2011.tgz](https://data.caltech.edu/records/65de6-vp158/files/CUB_200_2011.tgz?download=1) | `data/otflow/CUB200_32/{train,test}/<class>/` |
+| [CelebA-HQ via CelebAMask-HQ](https://github.com/switchablenorms/CelebAMask-HQ#celebamask-hq-dataset-downloads) | [CelebAMask-HQ.zip on Google Drive](https://drive.google.com/file/d/1badu11NqxGf6qM3PTTooQDJvQbejgbTv/view) | `data/otflow/celeba_256/` containing `images/` and `labels.csv` |
+
+For CIFAR-10, extract the Python archive into `data/cifar10/`. For CUB and CelebA-HQ, follow the [data preparation instructions](training/README.md#data) to resize images and prepare the splits and labels. The synthetic and Gaussian studies generate their own inputs.
 
 ## CIFAR-10 checkpoints on Hugging Face
 

@@ -8,19 +8,35 @@ python -m pip install -r training/requirements.txt
 
 ## Data
 
-| Dataset | Expected input |
-| --- | --- |
-| CIFAR-10 | `data/cifar10/cifar-10-batches-py/` as extracted by torchvision |
-| CUB-200-2011 | `data/otflow/CUB200_32/{train,test}/<class>/` with RGB images resized to 32 × 32 and 200 class folders in the same order |
-| CelebA-HQ | `data/otflow/celeba_256/images/` with 256 × 256 RGB files and `labels.csv` beside the image directory |
+Use the [dataset download links](../README.md#dataset-downloads) in the main README. The paths below assume you run the commands from the repository root. Pass `--data data` to the 1-RF trainers. The [image experiments](../experiments/README.md#image-studies) in `run_paper.py` use the dataset-specific paths below. Keep the class labels and their order consistent across classifier training and evaluation.
 
-The CUB flow expects 5,994 training images. The CelebA-HQ flow expects a CSV with `filename,label,split` columns, with 24,183 train, 2,993 val and 2,824 test images. Labels are zero-based. The unconditional flow ignores the labels. For classification and attribution, use the same class definitions and class order throughout.
+### CIFAR-10
 
-Download just CIFAR-10 with the following command.
+Download and extract the Python archive with torchvision.
 
 ```bash
 python -c "from torchvision.datasets import CIFAR10; CIFAR10('data/cifar10', download=True)"
 ```
+
+Check that `data/cifar10/cifar-10-batches-py/` contains `data_batch_1` through `data_batch_5` and `test_batch`. For evaluation, use `--data data/cifar10`.
+
+### CUB-200-2011
+
+1. Extract `CUB_200_2011.tgz`. In `CUB_200_2011/`, match `images.txt`, `bounding_boxes.txt`, and `train_test_split.txt` by image ID. Split flag `1` selects training images and `0` selects test images.
+2. Convert each image to RGB. Crop a square with side length equal to the shorter image dimension, centered on the annotated bounding box. Shift the crop inside the image boundaries as needed, then resize to 32 × 32 with bicubic interpolation.
+3. Preserve the class folders under `data/otflow/CUB200_32/train/` and `data/otflow/CUB200_32/test/`. Check for 200 classes in each split, with 5,994 training images and 5,794 test images. For evaluation, use `--data data/otflow/CUB200_32/test`.
+
+### CelebA-HQ
+
+1. Extract `CelebAMask-HQ.zip`. Resize the 30,000 RGB images in `CelebA-HQ-img/` to 256 × 256 with Lanczos resampling. Save them under `data/otflow/celeba_256/images/`, keeping each numeric image ID. The segmentation masks are unused.
+2. Create `data/otflow/celeba_256/labels.csv` with columns `filename,label,split`. Use the saved filename relative to `images/`. For the binary classifier, match the image ID to the `Male` attribute in `CelebAMask-HQ-attribute-anno.txt` and map `-1` to `0` and `+1` to `1`. If you use the [original CelebA annotations](https://mmlab.ie.cuhk.edu.hk/projects/CelebA.html), look up each image by the mapping table’s `orig_file` column. The unconditional flow uses only filenames and splits.
+3. Match each image ID to `idx` in `CelebA-HQ-to-CelebA-mapping.txt`. Use the corresponding `orig_idx` for the [authors' split rule](https://github.com/switchablenorms/CelebAMask-HQ/blob/master/face_parsing/Data_preprocessing/g_partition.py). For evaluation, use `--data data/otflow/celeba_256`.
+
+| `orig_idx` | `split` | Images |
+| --- | --- | ---: |
+| Below 162771 | `train` | 24,183 |
+| 162771 through 182637 | `val` | 2,993 |
+| 182638 and above | `test` | 2,824 |
 
 ## Released CIFAR-10 flow configuration
 
